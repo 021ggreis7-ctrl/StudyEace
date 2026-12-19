@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#05070d">
+  <title>Study EACE</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div id="toast" class="toast"></div>
+
+<!-- MODAL DE LIMITE -->
+<div id="modal" class="overlay hidden">
+  <div class="modal-box">
+    <h3 id="modal-title">Limite atingido</h3>
+    <p id="modal-text" class="muted"></p>
+    <div class="stack">
+      <button id="modal-premium" class="btn block">Conhecer o Premium</button>
+      <button id="modal-close" class="btn ghost block">Fechar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ TELA PÚBLICA ============ -->
+<section id="screen-pub" class="screen">
+  <header class="topbar">
+    <div class="brand"><span class="logo sm">E</span> Study EACE</div>
+    <button class="btn sm ghost" data-screen="auth" data-mode="login">Entrar</button>
+  </header>
+
+  <main class="wrap">
+    <div class="hero">
+      <span class="pill">Para estudantes</span>
+      <h1>Trabalhos escolares e exercícios resolvidos com IA</h1>
+      <p class="muted">Gere trabalhos completos, edite como quiser e baixe em PDF. Envie suas questões por texto, foto ou PDF e receba a resolução no estilo que você preferir.</p>
+      <div class="stack">
+        <button class="btn block" data-screen="auth" data-mode="cadastro">Criar conta</button>
+        <button class="btn ghost block" data-screen="auth" data-mode="login">Entrar</button>
+      </div>
+    </div>
+
+    <h2 class="section-title">Duas ferramentas</h2>
+    <div class="tool-grid">
+      <div class="card tool">
+        <div class="ico"><svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg></div>
+        <h3>Gerar trabalhos escolares</h3>
+        <p class="muted">Preencha os dados, escolha capa, folha de rosto e seções. Visualize, edite e baixe em PDF.</p>
+      </div>
+      <div class="card tool">
+        <div class="ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/></svg></div>
+        <h3>Resolver exercícios</h3>
+        <p class="muted">Digite a questão ou envie foto e PDF. Escolha entre resposta final, passo a passo, didática ou resumida.</p>
+      </div>
+    </div>
+
+    <h2 class="section-title">Planos</h2>
+    <div class="tool-grid">
+      <div class="card">
+        <h3>Gratuito</h3>
+        <p class="muted small">3 trabalhos por mês<br>3 arquivos por dia no solucionador<br>Histórico completo</p>
+      </div>
+      <div class="card premium">
+        <h3>Premium</h3>
+        <p class="muted small">50 trabalhos por mês<br>Mais recursos em breve<br>Preço a divulgar</p>
+      </div>
+    </div>
+
+    <p class="muted small center foot-note">Versão visual de demonstração. A inteligência artificial e a autenticação serão conectadas nas próximas etapas.</p>
+  </main>
+</section>
+
+<!-- ============ CADASTRO / LOGIN ============ -->
+<section id="screen-auth" class="screen hidden">
+  <header class="topbar">
+    <button class="link" data-screen="pub">‹ Voltar</button>
+    <div class="brand"><span class="logo sm">E</span> Study EACE</div>
+    <span style="width:60px"></span>
+  </header>
+
+  <main class="wrap narrow">
+    <div class="card auth-card">
+      <div class="seg" id="auth-seg">
+        <button class="active" data-mode="login">Entrar</button>
+        <button data-mode="cadastro">Criar conta</button>
+      </div>
+
+      <form id="form-login" class="form">
+        <div class="field"><label>E-mail</label><input id="l-email" type="email" placeholder="voce@email.com" autocomplete="email"></div>
+        <div class="field"><label>Senha</label><input id="l-senha" type="password" placeholder="Sua senha" autocomplete="current-password"></div>
+        <p id="l-erro" class="error"></p>
+        <button class="btn block" type="submit">Entrar</button>
+        <button class="link center" type="button" id="btn-esqueci">Esqueci a senha</button>
+      </form>
+
+      <form id="form-cadastro" class="form hidden">
+        <div class="field"><label>Nome</label><input id="c-nome" type="text" placeholder="Seu nome" autocomplete="name"></div>
+        <div class="field"><label>E-mail</label><input id="c-email" type="email" placeholder="voce@email.com" autocomplete="email"></div>
+        <div class="field"><label>Senha</label><input id="c-senha" type="password" placeholder="Crie uma senha" autocomplete="new-password"></div>
+        <div class="field"><label>Confirmar senha</label><input id="c-senha2" type="password" placeholder="Repita a senha" autocomplete="new-password"></div>
+        <p id="c-erro" class="error"></p>
+        <button class="btn block" type="submit">Criar conta</button>
+      </form>
+
+      <p class="muted small center">A autenticação real será ativada em breve.</p>
+    </div>
+  </main>
+</section>
+
+<!-- ============ APLICATIVO ============ -->
+<div id="screen-app" class="screen hidden">
+  <header class="topbar">
+    <div class="brand"><span class="logo sm">E</span> Study EACE</div>
+    <span class="plan-badge">Gratuito</span>
+  </header>
+
+  <main class="wrap">
+
+    <!-- INÍCIO -->
+    <section id="v-inicio" class="view active">
+      <h2 id="saudacao">Olá!</h2>
+      <p class="muted">O que você quer fazer hoje?</p>
+
+      <div class="big-tools">
+        <button class="card big" data-go="trabalhos">
+          <div class="ico"><svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg></div>
+          <div><h3>Gerar trabalho escolar</h3><span class="muted small">Capa, seções, edição e PDF</span></div>
+        </button>
+        <button class="card big" data-go="exercicios">
+          <div class="ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/></svg></div>
+          <div><h3>Resolver exercícios</h3><span class="muted small">Texto, foto ou PDF</span></div>
+        </button>
+      </div>
+
+      <h3 class="section-title">Uso do plano Gratuito</h3>
+      <div class="card">
+        <div class="meter"><div class="row"><span>Trabalhos neste mês</span><b id="m1-txt">0 de 3</b></div><div class="bar"><div id="m1-bar" class="fill"></div></div></div>
+        <div class="meter"><div class="row"><span>Solucionador hoje</span><b id="m2-txt">0 de 3</b></div><div class="bar"><div id="m2-bar" class="fill"></div></div></div>
+      </div>
+
+      <div class="row section-title"><h3>Últimos itens</h3><button class="link" data-go="historico">Ver tudo</button></div>
+      <div id="recent" class="list"></div>
+    </section>
+
+    <!-- TRABALHOS -->
+    <section id="v-trabalhos" class="view">
+      <h2>Gerar trabalho</h2>
+      <p class="muted">Preencha as etapas e gere o seu trabalho escolar.</p>
+
+      <div class="stepper">
+        <div class="st active" data-st="1"><i>1</i><span>Dados</span></div>
+        <div class="st" data-st="2"><i>2</i><span>Configuração</span></div>
+        <div class="st" data-st="3"><i>3</i><span>Resultado</span></div>
+      </div>
+
+      <!-- Etapa 1 -->
+      <div class="step-pane active" data-step="1">
+        <div class="card form">
+          <div class="field"><label>Nome do estudante *</label><input id="f-nome" type="text" placeholder="Nome completo"></div>
+          <div class="field"><label>Escola *</label><input id="f-escola" type="text" placeholder="Nome da escola"></div>
+          <div class="field"><label>Professor(a)</label><input id="f-prof" type="text" placeholder="Nome do(a) professor(a)"></div>
+          <div class="field"><label>Matéria *</label><input id="f-materia" type="text" placeholder="Ex.: História"></div>
+          <div class="field"><label>Tema do trabalho *</label><input id="f-tema" type="text" placeholder="Ex.: Revolução Industrial"></div>
+          <div class="field"><label>Série / Turma</label><input id="f-serie" type="text" placeholder="Ex.: 8º ano B"></div>
+          <div class="two">
+            <div class="field"><label>Cidade</label><input id="f-cidade" type="text" placeholder="Cidade"></div>
+            <div class="field"><label>Estado</label>
+              <select id="f-uf">
+                <option value="">UF</option>
+                <option>AC</option><option>AL</option><option>AP</option><option>AM</option><option>BA</option><option>CE</option><option>DF</option><option>ES</option><option>GO</option><option>MA</option><option>MT</option><option>MS</option><option>MG</option><option>PA</option><option>PB</option><option>PR</option><option>PE</option><option>PI</option><option>RJ</option><option>RN</option><option>RS</option><option>RO</option><option>RR</option><option>SC</option><option>SP</option><option>SE</option><option>TO</option>
+              </select>
+            </div>
+          </div>
+          <div class="two">
+            <div class="field"><label>Ano</label><input id="f-ano" type="number" inputmode="numeric"></div>
+            <div class="field"><label>Bimestre (opcional)</label>
+              <select id="f-bim">
+                <option value="">Não informar</option>
+                <option>1º bimestre</option><option>2º bimestre</option><option>3º bimestre</option><option>4º bimestre</option>
+              </select>
+            </div>
+          </div>
+          <button id="to-2" class="btn block">Continuar</button>
+        </div>
+      </div>
+
+      <!-- Etapa 2 -->
+      <div class="step-pane" data-step="2">
+        <div class="card form">
+          <div class="field"><label>Tipo de conteúdo</label>
+            <div class="seg" id="tipo-seg">
+              <button class="active" data-tipo="completo">Trabalho completo</button>
+              <button data-tipo="resumo">Resumo</button>
+            </div>
+          </div>
+          <div class="field"><label>Quantidade de páginas</label>
+            <input id="f-paginas" type="number" inputmode="numeric" min="1" value="3">
+            <span class="muted small">O limite de páginas por plano será definido em breve.</span>
+          </div>
+
+          <label class="label-title">Elementos do trabalho</label>
+          <div class="switches">
+            <label class="sw"><span>Capa</span><input type="checkbox" id="t-capa" checked><i></i></label>
+            <label class="sw"><span>Folha de rosto</span><input type="checkbox" id="t-rosto" checked><i></i></label>
+            <label class="sw"><span>Sumário</span><input type="checkbox" id="t-sumario" checked><i></i></label>
+            <label class="sw"><span>Introdução</span><input type="checkbox" id="t-intro" checked><i></i></label>
+            <label class="sw"><span>Desenvolvimento</span><input type="checkbox" id="t-dev" checked><i></i></label>
+            <label class="sw"><span>Conclusão</span><input type="checkbox" id="t-conc" checked><i></i></label>
+            <label class="sw"><span>Referências</span><input type="checkbox" id="t-ref" checked><i></i></label>
+          </div>
+
+          <div class="two">
+            <button id="back-1" class="btn ghost">Voltar</button>
+            <button id="gerar" class="btn">Gerar trabalho</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Etapa 3 -->
+      <div class="step-pane" data-step="3">
+        <div id="work-result"></div>
+        <button id="novo-trabalho" class="btn ghost block" style="margin-top:12px">Começar novo trabalho</button>
+      </div>
+    </section>
+
+    <!-- EXERCÍCIOS -->
+    <section id="v-exercicios" class="view">
+      <h2>Resolver exercícios</h2>
+      <p class="muted">Digite a questão ou envie uma foto ou PDF.</p>
+
+      <div class="card form">
+        <div class="seg" id="in-seg">
+          <button class="active" data-in="digitar">Digitar</button>
+          <button data-in="foto">Foto</button>
+          <button data-in="arquivo">PDF / Arquivo</button>
+        </div>
+
+        <div id="in-digitar" class="in-pane">
+          <div class="field"><label>Questões</label><textarea id="ex-text" rows="6" placeholder="Digite ou cole aqui as questões..."></textarea></div>
+        </div>
+
+        <div id="in-foto" class="in-pane hidden">
+          <label class="upload">
+            <svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
+            <b>Tirar foto ou escolher imagem</b>
+            <span class="muted small">Toque para abrir a câmera ou a galeria</span>
+            <input type="file" id="file-foto" accept="image/*" multiple hidden>
+          </label>
+        </div>
+
+        <div id="in-arquivo" class="in-pane hidden">
+          <label class="upload">
+            <svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 18v-6M9.5 14.5L12 12l2.5 2.5"/></svg>
+            <b>Enviar PDF ou arquivo</b>
+            <span class="muted small">Toque para escolher em Arquivos</span>
+            <input type="file" id="file-pdf" accept="application/pdf,.pdf,.doc,.docx,.txt" multiple hidden>
+          </label>
+        </div>
+
+        <div id="file-list" class="files"></div>
+
+        <div class="field"><label>Matéria (opcional)</label><input id="ex-materia" type="text" placeholder="Ex.: Matemática"></div>
+
+        <label class="label-title">Estilo da resposta</label>
+        <div class="style-grid" id="style-grid">
+          <button class="opt active" data-style="final"><b>Resposta final</b><span>Só o resultado</span></button>
+          <button class="opt" data-style="passo"><b>Passo a passo</b><span>Cada etapa da conta</span></button>
+          <button class="opt" data-style="didatica"><b>Didática</b><span>Explicação para aprender</span></button>
+          <button class="opt" data-style="resumida"><b>Resumida</b><span>Curta e direta</span></button>
+        </div>
+
+        <button id="resolver" class="btn block">Resolver</button>
+      </div>
+
+      <div id="ex-result" style="margin-top:16px"></div>
+    </section>
+
+    <!-- HISTÓRICO -->
+    <section id="v-historico" class="view">
+      <h2>Histórico</h2>
+      <p class="muted">Reabra o conteúdo completo dos seus trabalhos e exercícios.</p>
+      <div class="seg" id="hist-seg" style="margin:16px 0">
+        <button class="active" data-f="todos">Todos</button>
+        <button data-f="trabalho">Trabalhos</button>
+        <button data-f="exercicio">Exercícios</button>
+      </div>
+      <div id="hist-list" class="list"></div>
+    </section>
+
+    <!-- DETALHE -->
+    <section id="v-detalhe" class="view">
+      <button class="link" data-go="historico">‹ Voltar ao histórico</button>
+      <div id="detalhe-body" style="margin-top:12px"></div>
+    </section>
+
+    <!-- CONTA -->
+    <section id="v-conta" class="view">
+      <h2>Conta</h2>
+
+      <div class="card profile">
+        <div class="avatar" id="av">E</div>
+        <div><b id="c-nome-txt">Estudante</b><span class="muted small" id="c-email-txt"></span></div>
+        <span class="plan-badge">Gratuito</span>
+      </div>
+
+      <button class="card big" data-go="historico" style="margin-top:12px">
+        <div class="ico"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg></div>
+        <div><h3>Meu histórico</h3><span class="muted small">Trabalhos e exercícios salvos</span></div>
+      </button>
+
+      <h3 class="section-title">Uso do plano</h3>
+      <div class="card">
+        <div class="meter"><div class="row"><span>Trabalhos neste mês</span><b id="a1-txt">0 de 3</b></div><div class="bar"><div id="a1-bar" class="fill"></div></div></div>
+        <div class="meter"><div class="row"><span>Solucionador hoje</span><b id="a2-txt">0 de 3</b></div><div class="bar"><div id="a2-bar" class="fill"></div></div></div>
+      </div>
+
+      <h3 class="section-title" id="planos">Planos</h3>
+      <div class="card cmp">
+        <div class="cmp-row head"><span></span><b>Gratuito</b><b class="blue">Premium</b></div>
+        <div class="cmp-row"><span>Trabalhos por mês</span><b>3</b><b class="blue">50</b></div>
+        <div class="cmp-row"><span>Solucionador por dia</span><b>3 arquivos</b><b class="blue">A definir</b></div>
+        <div class="cmp-row"><span>Páginas por trabalho</span><b>A definir</b><b class="blue">A definir</b></div>
+        <div class="cmp-row"><span>Visualizar e editar</span><b>Sim</b><b class="blue">Sim</b></div>
+        <div class="cmp-row"><span>Histórico completo</span><b>Sim</b><b class="blue">Sim</b></div>
+        <div class="cmp-row"><span>Preço</span><b>Grátis</b><b class="blue">A divulgar</b></div>
+      </div>
+      <button id="btn-premium" class="btn block" style="margin-top:12px">Assinar Premium</button>
+
+      <div class="stack" style="margin-top:22px">
+        <button id="btn-sair" class="btn ghost block">Sair da conta</button>
+        <button id="btn-limpar" class="link center small">Limpar dados salvos neste aparelho</button>
+      </div>
+    </section>
+
+  </main>
+
+  <nav class="tabbar">
+    <button class="tab active" data-go="inicio"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Início</button>
+    <button class="tab" data-go="trabalhos"><svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg>Trabalhos</button>
+    <button class="tab" data-go="exercicios"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/></svg>Exercícios</button>
+    <button class="tab" data-go="conta"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>Conta</button>
+  </nav>
+</div>
+
+<script src="script.js"></script>
+</body>
+</html>
