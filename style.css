@@ -234,3 +234,30 @@ input:focus, select:focus, textarea:focus { border-color: var(--blue); }
   opacity: 0; pointer-events: none; transition: .25s; max-width: 90%; text-align: center;
 }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+/* ===== Gerador: documento, visualizador de páginas e sumário ===== */
+.paper .pg[data-label]::before { content: attr(data-label); display: block; font: 700 10px -apple-system, BlinkMacSystemFont, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: #8a94ad; margin-bottom: 10px; }
+.paper .sec h2 { text-transform: uppercase; }
+.paper h3 { font-size: 15px; margin: 14px 0 6px; color: #0d2a70; }
+.paper ul { margin: 0 0 10px 22px; }
+.paper .g { margin-bottom: 10px; }
+.paper .g.box { align-self: flex-end; max-width: 66%; border: 1px solid #14171f; padding: 8px 10px; }
+.paper .g.box p { text-align: left; margin: 0; font-size: 13px; }
+.paper .toc ol { list-style: none; margin: 0; }
+.paper .toc li { display: flex; align-items: baseline; gap: 6px; margin-bottom: 6px; }
+.paper .toc li.l1 { font-weight: 700; text-transform: uppercase; }
+.paper .toc li.l2 { padding-left: 16px; font-size: 14px; }
+.paper .toc .dots { flex: 1; border-bottom: 1px dotted #8a94ad; transform: translateY(-3px); min-width: 12px; }
+.paper .toc .tt { flex: 0 1 auto; }
+
+.vseg { margin-bottom: 12px; }
+.pv { background: #0a0f1c; border: 1px solid var(--line); border-radius: 12px; padding: 10px; }
+.pv-bar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.pv-bar button { background: var(--card2); border: 1px solid var(--line); border-radius: 10px; width: 46px; height: 40px; font-size: 24px; line-height: 1; cursor: pointer; }
+.pv-bar button:active { opacity: .7; }
+.pv-n { font-size: 14px; color: var(--muted); }
+.pv-canvas { display: block; width: 100%; height: auto; background: #fff; border-radius: 4px; }
+.edit-hint { font-size: 13px; color: var(--muted); margin-bottom: 8px; }
+.edit-wrap .paper { outline: 2px solid var(--blue); }
+.pdf-box { margin-top: 12px; font-size: 14px; color: var(--muted); background: rgba(47,107,255,.08); border: 1px solid #1d3a7a; border-radius: 12px; padding: 10px 12px; }
+.pdf-box a { color: var(--blue-2); }
