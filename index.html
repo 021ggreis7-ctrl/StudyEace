@@ -46,7 +46,7 @@
       <div class="card tool">
         <div class="ico"><svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg></div>
         <h3>Gerar trabalhos escolares</h3>
-        <p class="muted">Preencha os dados, escolha capa, folha de rosto e seções. Visualize, edite e baixe em PDF.</p>
+        <p class="muted">Preencha os dados, escolha capa, contracapa e seções. Visualize, edite e baixe em PDF.</p>
       </div>
       <div class="card tool">
         <div class="ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/></svg></div>
@@ -162,7 +162,16 @@
           <div class="field"><label>Professor(a)</label><input id="f-prof" type="text" placeholder="Nome do(a) professor(a)"></div>
           <div class="field"><label>Matéria *</label><input id="f-materia" type="text" placeholder="Ex.: História"></div>
           <div class="field"><label>Tema do trabalho *</label><input id="f-tema" type="text" placeholder="Ex.: Revolução Industrial"></div>
-          <div class="field"><label>Série / Turma</label><input id="f-serie" type="text" placeholder="Ex.: 8º ano B"></div>
+          <div class="field"><label>Série / ano</label><input id="f-serie" type="text" placeholder="Ex.: 8º ano"></div>
+          <div class="two">
+            <div class="field"><label>Turma</label><input id="f-turma" type="text" placeholder="Ex.: B"></div>
+            <div class="field"><label>Turno</label>
+              <select id="f-turno">
+                <option value="">Não informar</option>
+                <option>Matutino</option><option>Vespertino</option><option>Noturno</option><option>Integral</option>
+              </select>
+            </div>
+          </div>
           <div class="two">
             <div class="field"><label>Cidade</label><input id="f-cidade" type="text" placeholder="Cidade"></div>
             <div class="field"><label>Estado</label>
@@ -195,14 +204,14 @@
             </div>
           </div>
           <div class="field"><label>Quantidade de páginas</label>
-            <input id="f-paginas" type="number" inputmode="numeric" min="1" value="3">
-            <span class="muted small">O limite de páginas por plano será definido em breve.</span>
+            <input id="f-paginas" type="number" inputmode="numeric" min="1" value="5">
+            <span class="muted small">Conta só o conteúdo (introdução, desenvolvimento, conclusão e referências). Capa, contracapa e sumário não entram na contagem, e cada seção começa em uma página nova.</span>
           </div>
 
           <label class="label-title">Elementos do trabalho</label>
           <div class="switches">
             <label class="sw"><span>Capa</span><input type="checkbox" id="t-capa" checked><i></i></label>
-            <label class="sw"><span>Folha de rosto</span><input type="checkbox" id="t-rosto" checked><i></i></label>
+            <label class="sw"><span>Contracapa</span><input type="checkbox" id="t-rosto" checked><i></i></label>
             <label class="sw"><span>Sumário</span><input type="checkbox" id="t-sumario" checked><i></i></label>
             <label class="sw"><span>Introdução</span><input type="checkbox" id="t-intro" checked><i></i></label>
             <label class="sw"><span>Desenvolvimento</span><input type="checkbox" id="t-dev" checked><i></i></label>
