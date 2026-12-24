@@ -584,7 +584,11 @@ function drawPage(canvas, page, scale) {
   });
 }
 
-// ----- Geração do conteúdo-base -----
+// ----- Geração do conteúdo -----
+// Formato do "plano de conteúdo" (o mesmo que a IA devolverá na fase 3):
+// { intro: [texto...], dev: [{ title, essential, paras: [texto...] }], conc: [texto...] }
+// - essential: tópico que NÃO pode faltar no tema; recebe prioridade e profundidade.
+// - paras[0] é sempre o parágrafo-núcleo (definição/enunciado), usado também no resumo.
 function rng32(a) {
   return function () {
     a |= 0; a = (a + 0x6D2B79F5) | 0;
@@ -596,31 +600,23 @@ function rng32(a) {
 
 const SECTION_KEYS = ["intro", "dev", "conc", "ref"];
 const LABELS = { intro: "Introdução", dev: "Desenvolvimento", conc: "Conclusão", ref: "Referências" };
+const normTheme = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+const toBlock = (x) => (typeof x === "string" ? { t: "p", text: x } : x);
+const pickShort = (arr) => (arr.length > 2 ? [arr[0], arr[2]] : arr.slice(0, 2));
 
-function buildPools(d, seed) {
-  const T = d.tema, M = d.materia, o = d.opts, full = d.tipo === "completo";
+// Plano genérico: usado quando o tema ainda não tem conteúdo especializado.
+function genericPlan(d, rnd) {
+  const T = d.tema, M = d.materia, o = d.opts;
   const q = "\u201C" + T + "\u201D";
-  const rnd = rng32(seed || 1);
-  let n = 0;
-  const num = {};
-  ["intro", "dev", "conc"].forEach((k) => { if (o[k]) num[k] = ++n; });
-  const P = (text) => ({ t: "p", text });
-  const pools = {};
-
-  if (o.intro) {
-    const ps = [
+  const prof = d.prof ? `o(a) professor(a) ${d.prof}` : "o(a) professor(a)";
+  const intro = [
       `O presente trabalho tem como tema ${q} e foi elaborado para a disciplina de ${M}. A escolha desse assunto justifica-se pela necessidade de compreender, de maneira organizada e fundamentada, os principais aspectos que o envolvem e a sua relação com os conteúdos estudados em sala de aula.`,
       `Estudar um tema com atenção exige método. Por isso, este trabalho apresenta primeiro os conceitos básicos, depois discute o contexto em que o assunto se insere e, em seguida, analisa suas características, sua importância e algumas formas de aplicação ou relação com o cotidiano. Essa organização busca facilitar a leitura e a compreensão por parte do leitor.`,
       `O objetivo geral é compreender o tema ${q} e apresentar, em linguagem clara, as ideias centrais que o caracterizam. Como objetivos específicos, pretende-se definir os conceitos principais, contextualizar o assunto, discutir sua relevância e registrar as conclusões a que se chegou ao final do estudo.`,
       `A abordagem adotada é a da pesquisa bibliográfica, que consiste em reunir e analisar informações de materiais já publicados, como livros, artigos e textos de apoio. As informações devem ser comparadas e reescritas de forma organizada, com o cuidado de respeitar o nível de ensino e a linguagem adequada a um trabalho escolar.`,
       `Ao final, espera-se que o leitor consiga identificar os principais pontos do tema, compreender sua importância na disciplina de ${M} e perceber como o conhecimento sobre ele contribui para a formação do estudante.`,
-    ];
-    const use = full ? ps : [ps[0], ps[2]];
-    pools.intro = { head: { t: "h2", text: `${num.intro} Introdução` }, units: use.map((p) => [P(p)]) };
-  }
-
-  if (o.dev) {
-    const subs = [
+  ];
+  const subs = [
       { h: "Conceito e definição", p: [
         `Para compreender o tema ${q}, é necessário partir de sua definição. Definir um assunto significa delimitar aquilo de que se está falando, indicando suas características essenciais e diferenciando-o de outros temas próximos. Na disciplina de ${M}, essa delimitação ajuda o estudante a organizar o raciocínio e a evitar confusões entre ideias semelhantes.`,
         `Os conceitos costumam ser construídos ao longo do tempo, a partir da observação, do estudo e do debate entre diferentes autores e especialistas. Por esse motivo, é comum encontrar mais de uma forma de explicar o mesmo assunto, e todas elas contribuem para uma visão mais completa quando analisadas em conjunto.`,
@@ -663,70 +659,193 @@ function buildPools(d, seed) {
         o.conc
           ? `Com base nessas reflexões, a próxima seção apresenta as conclusões do trabalho, retomando os principais pontos discutidos e destacando a contribuição do estudo para a aprendizagem em ${M}.`
           : `Esses pontos resumem o que se pretendeu demonstrar ao longo do trabalho e indicam caminhos para novos estudos na disciplina de ${M}.`] },
-    ];
-    const mid = subs.slice(1, subs.length - 1);
-    for (let i = mid.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [mid[i], mid[j]] = [mid[j], mid[i]]; }
-    const order = [subs[0], ...mid, subs[subs.length - 1]];
-    const units = [];
-    order.forEach((s, i) => {
-      const hn = `${num.dev}.${i + 1} ${s.h}`;
-      (full ? s.p : [s.p[0]]).forEach((p, j) => units.push(j === 0 ? [{ t: "h3", text: hn }, P(p)] : [P(p)]));
-    });
-    pools.dev = { head: { t: "h2", text: `${num.dev} Desenvolvimento` }, units };
-  }
-
-  if (o.conc) {
-    const prof = d.prof ? `o(a) professor(a) ${d.prof}` : "o(a) professor(a)";
-    const ps = [
+  ];
+  const mid = subs.slice(1, subs.length - 1);
+  for (let i = mid.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [mid[i], mid[j]] = [mid[j], mid[i]]; }
+  const order = [subs[0], ...mid, subs[subs.length - 1]];
+  const conc = [
       `A realização deste trabalho permitiu estudar o tema ${q} de forma organizada, passando por seus conceitos, seu contexto, suas características e sua importância. Verificou-se que o assunto possui relevância para a disciplina de ${M} e pode ser relacionado a diversas situações do cotidiano.`,
       `Os objetivos propostos na introdução foram retomados ao longo do texto: definiram-se os principais conceitos, discutiram-se diferentes pontos de vista e apresentaram-se exemplos e aplicações que ajudam a compreender o assunto. Dessa forma, entende-se que o estudo cumpriu sua finalidade educativa.`,
       `Conclui-se que a pesquisa é um instrumento essencial para a aprendizagem, pois exige leitura atenta, análise crítica e capacidade de organizar as ideias por escrito. Além do conteúdo em si, o estudante desenvolve habilidades que serão úteis em toda a sua trajetória escolar.`,
       `Como sugestão para estudos futuros, recomenda-se o aprofundamento do tema por meio de novas leituras e do contato com diferentes fontes, de modo a ampliar o conhecimento e a manter as informações atualizadas.`,
       `Por fim, registra-se a importância de consultar sempre ${prof} e os materiais indicados pela escola, que orientam o aprofundamento correto do assunto.`,
-    ];
-    const use = full ? ps : [ps[0], ps[2]];
-    pools.conc = { head: { t: "h2", text: `${num.conc} Conclusão` }, units: use.map((p) => [P(p)]) };
-  }
-
-  if (o.ref) {
-    pools.ref = { head: { t: "h2", text: "Referências" }, units: [
-      [P("Esta página está reservada às fontes que você realmente consultou. Para evitar o registro de obras inexistentes, nenhuma referência foi gerada automaticamente. Antes de baixar o PDF, abra a aba Editar texto, apague estas orientações e informe os livros, artigos e sites utilizados, seguindo os modelos da ABNT:")],
-      [{ t: "li", text: "Livro: SOBRENOME, Nome. Título da obra. Edição. Cidade: Editora, ano." }],
-      [{ t: "li", text: "Artigo: SOBRENOME, Nome. Título do artigo. Nome da revista, cidade, volume, número, páginas, ano." }],
-      [{ t: "li", text: "Site: SOBRENOME, Nome. Título da página. Nome do site, ano. Disponível em: endereço. Acesso em: dia mês ano." }],
-    ] };
-  }
-  return pools;
+  ];
+  return { intro, dev: order.map((s) => ({ title: s.h, essential: false, paras: s.p })), conc };
 }
 
-const capOf = (pool) => pagesOf([pool.head].concat(...pool.units));
+// Biblioteca de temas com conteúdo especializado.
+// Para adicionar um tema: inclua um item com test (reconhece o tema) e plan (devolve o plano de conteúdo).
+const TOPIC_LIBRARY = [
+  {
+    id: "leis-de-newton",
+    test: (n) => /leis? de newton/.test(n),
+    plan: (d) => {
+      const q = "\u201C" + d.tema + "\u201D", M = d.materia;
+      const prof = d.prof ? `o(a) professor(a) ${d.prof}` : "o(a) professor(a)";
+      return {
+        intro: [
+          `O presente trabalho tem como tema ${q} e foi elaborado para a disciplina de ${M}. As leis formuladas por Isaac Newton estão entre os fundamentos da Mecânica Clássica, ramo da Física que estuda o movimento dos corpos e as forças que o provocam ou o modificam. Compreendê-las é essencial para explicar fenômenos que vão desde um simples empurrão em uma porta até o lançamento de um foguete.`,
+          `Em conjunto, as três leis respondem a perguntas que intrigaram estudiosos durante séculos: o que é necessário para que um corpo se movimente, o que determina a maneira como seu movimento muda e como os corpos interagem entre si. A Primeira Lei trata da inércia, a Segunda estabelece a relação entre força, massa e aceleração, e a Terceira descreve o par de forças que surge em toda interação.`,
+          `O objetivo geral deste trabalho é explicar cada uma das três leis, apresentando seu enunciado, seu significado físico e exemplos do cotidiano. Como objetivos específicos, pretende-se apresentar o contexto histórico em que foram formuladas, definir os conceitos de força, massa e inércia, resolver situações simples com a Segunda Lei, esclarecer equívocos frequentes e indicar os limites de validade dessas leis.`,
+          `A abordagem adotada é a pesquisa bibliográfica, que consiste em reunir e organizar informações de livros, artigos e materiais didáticos. O texto segue uma sequência lógica: contexto histórico, conceitos fundamentais, Primeira Lei, Segunda Lei, Terceira Lei e, por fim, as relações entre as leis, suas aplicações e seus limites.`,
+          `Espera-se que, ao final da leitura, o leitor seja capaz de enunciar as três leis com suas próprias palavras, identificá-las em situações reais e utilizá-las para explicar por que os corpos se comportam da maneira como se observa no dia a dia.`,
+        ],
+        dev: [
+          { title: "Contexto histórico: Isaac Newton e os Principia", essential: false, paras: [
+            `As leis do movimento foram apresentadas por Isaac Newton (1643–1727) na obra Philosophiæ Naturalis Principia Mathematica, publicada em 1687 e conhecida simplesmente como Principia. Nesse livro, Newton reuniu e organizou, com rigor matemático, ideias sobre o movimento que vinham sendo discutidas por diversos estudiosos.`,
+            `Antes de Newton, a explicação dominante sobre o movimento era a de Aristóteles, segundo a qual um corpo só permanece em movimento enquanto houver algo que o empurre continuamente. No século XVII, Galileu Galilei realizou estudos que questionaram essa visão e indicaram que o movimento pode se manter sem a ação constante de uma força, o que preparou o caminho para a Primeira Lei.`,
+            `Newton também se beneficiou dos trabalhos de Johannes Kepler sobre o movimento dos planetas e das ideias de René Descartes sobre a inércia. Ao reunir essas contribuições em uma teoria única, mostrou que as mesmas leis explicam tanto o movimento de objetos na Terra quanto o dos corpos celestes, o que representou uma das maiores sínteses da história da ciência.`] },
+          { title: "Conceitos fundamentais: força, massa e inércia", essential: true, paras: [
+            `Para estudar as leis de Newton, é preciso dominar alguns conceitos. Força é a grandeza física associada a uma interação capaz de alterar o estado de movimento de um corpo ou de deformá-lo. Trata-se de uma grandeza vetorial, ou seja, é caracterizada por intensidade, direção e sentido. No Sistema Internacional de Unidades, a força é medida em newtons (N).`,
+            `Massa é a medida da quantidade de matéria de um corpo e também a medida de sua inércia, isto é, de sua resistência a mudanças no movimento. Corpos de maior massa são mais difíceis de colocar em movimento, de parar ou de desviar. A massa é expressa em quilogramas (kg) e não deve ser confundida com o peso, que é a força com que a Terra atrai o corpo.`,
+            `Outro conceito importante é o de força resultante, que corresponde à soma vetorial de todas as forças que atuam sobre um corpo. É a força resultante, e não cada força isolada, que determina como o movimento do corpo se modifica. Quando duas forças de mesma intensidade atuam em sentidos opostos, por exemplo, a resultante é nula e o efeito sobre o movimento é o mesmo que se nenhuma força atuasse.`,
+            `Por fim, as leis de Newton são válidas em referenciais inerciais, isto é, referenciais que não estão acelerados. Nos problemas escolares, considera-se, com boa aproximação, que a superfície da Terra ou um veículo que se desloca em linha reta com velocidade constante constitui um referencial inercial adequado.`] },
+          { title: "Primeira Lei de Newton: a lei da inércia", essential: true, paras: [
+            `A Primeira Lei de Newton, também chamada de lei da inércia, pode ser enunciada da seguinte forma: todo corpo permanece em repouso ou em movimento retilíneo uniforme, a menos que uma força resultante não nula atue sobre ele. Em outras palavras, se a força resultante sobre um corpo é nula, sua velocidade não se altera: se estava parado, continua parado; se estava em movimento, continua se movendo em linha reta e com velocidade constante.`,
+            `A inércia é a tendência dos corpos de manter seu estado de movimento. A lei rompe com a ideia de que é necessária uma força para manter um corpo em movimento. Um objeto que desliza sobre o chão acaba parando não porque o movimento se esgote por si mesmo, mas porque o atrito, que é uma força, atua sobre ele. Em uma situação ideal, sem atrito, o objeto continuaria deslizando indefinidamente com velocidade constante.`,
+            `A Primeira Lei também define a condição de equilíbrio. Um corpo está em equilíbrio quando a força resultante sobre ele é nula, o que pode ocorrer em duas situações: o equilíbrio estático, em que o corpo está em repouso, como um livro sobre uma mesa, e o equilíbrio dinâmico, em que o corpo se move em linha reta com velocidade constante, como um carro que percorre uma estrada plana e reta a 80 km/h constantes.`,
+            `Os exemplos da inércia são frequentes no cotidiano. Quando um ônibus freia bruscamente, os passageiros são projetados para a frente, pois seus corpos tendem a continuar em movimento com a velocidade que tinham. Quando o ônibus arranca, ocorre o contrário: os passageiros parecem ser lançados para trás, porque tendem a permanecer em repouso em relação ao solo. Outro exemplo é puxar rapidamente a toalha de uma mesa com objetos leves sobre ela: se o movimento for rápido o bastante, os objetos tendem a permanecer no lugar.`,
+            `A aplicação mais importante da Primeira Lei na vida moderna é o cinto de segurança. Em uma colisão ou frenagem brusca, o veículo reduz rapidamente sua velocidade, mas os ocupantes tendem a continuar se movendo para a frente. O cinto aplica sobre o corpo uma força que o desacelera junto com o carro, reduzindo o risco de lesões. O mesmo raciocínio explica o uso do encosto de cabeça, que protege o pescoço quando o carro é atingido por trás.`] },
+          { title: "Segunda Lei de Newton: o princípio fundamental da dinâmica", essential: true, paras: [
+            `A Segunda Lei de Newton, conhecida como princípio fundamental da dinâmica, estabelece que a força resultante sobre um corpo é igual ao produto de sua massa pela aceleração que ele adquire. Matematicamente, escreve-se F = m · a, em que F é a força resultante, em newtons, m é a massa, em quilogramas, e a é a aceleração, em metros por segundo ao quadrado (m/s²).`,
+            `Dessa expressão decorrem três conclusões importantes. Primeira: a aceleração é diretamente proporcional à força resultante, ou seja, quanto maior a força aplicada, maior a aceleração. Segunda: a aceleração é inversamente proporcional à massa, de modo que, com a mesma força, um corpo de massa maior acelera menos. Terceira: a aceleração tem sempre a mesma direção e o mesmo sentido da força resultante, pois ambas são grandezas vetoriais.`,
+            `A própria unidade de força deriva da lei: um newton é a força que, aplicada a um corpo de massa igual a 1 kg, produz nele uma aceleração de 1 m/s². Assim, 1 N = 1 kg · m/s². A Segunda Lei também engloba a Primeira como caso particular: se a força resultante é nula, a aceleração é nula e a velocidade permanece constante.`,
+            `Na prática, a lei explica por que é mais fácil empurrar um carrinho de supermercado vazio do que um carrinho cheio. Com a mesma força, o carrinho vazio, de menor massa, adquire maior aceleração. Explica também por que um veículo leve atinge velocidade com mais facilidade do que um caminhão carregado, e por que a frenagem de um caminhão exige maior força ou maior distância do que a de um automóvel.`,
+            `Considere um bloco de massa 2 kg sobre uma superfície sem atrito, empurrado por uma força horizontal de 10 N. Pela Segunda Lei, a aceleração é a = F / m = 10 / 2 = 5 m/s². Isso significa que, a cada segundo, a velocidade do bloco aumenta 5 m/s. Se a massa fosse dobrada para 4 kg, com a mesma força, a aceleração cairia para 2,5 m/s².`,
+            `A Segunda Lei também permite definir o peso. O peso é a força com que um planeta atrai um corpo e vale P = m · g, em que g é a aceleração da gravidade. Próximo à superfície da Terra, g vale aproximadamente 9,8 m/s², valor frequentemente arredondado para 10 m/s² em exercícios escolares. Assim, uma pessoa de massa 60 kg tem peso aproximado de 60 × 9,8 = 588 N. Na Lua, onde a gravidade é cerca de seis vezes menor, a massa seria a mesma, mas o peso seria bem menor.`] },
+          { title: "Terceira Lei de Newton: a lei da ação e reação", essential: true, paras: [
+            `A Terceira Lei de Newton, conhecida como lei da ação e reação, afirma que, quando um corpo A exerce uma força sobre um corpo B, o corpo B exerce sobre A uma força de mesma intensidade, mesma direção e sentido oposto. As forças surgem sempre aos pares, e é indiferente chamar uma delas de ação e a outra de reação, pois nenhuma existe sem a outra.`,
+            `Há uma característica essencial: as forças de ação e reação atuam em corpos diferentes. Por isso, elas não se anulam, embora tenham a mesma intensidade e sentidos opostos. Só é possível anular forças que atuam sobre o mesmo corpo. Cada uma das forças do par produz efeito no corpo em que é aplicada, e esse efeito depende da massa desse corpo, conforme a Segunda Lei.`,
+            `Outra característica é que as duas forças do par são da mesma natureza. Se a ação é uma força de contato, a reação também é; se a ação é gravitacional, a reação também é. A Terra atrai a Lua e a Lua atrai a Terra com forças de mesma intensidade, mas a aceleração da Terra é imperceptível porque sua massa é muito maior.`,
+            `Há muitos exemplos da Terceira Lei. Ao caminhar, o pé empurra o chão para trás, e o chão empurra a pessoa para a frente, o que permite o deslocamento. Um nadador impulsiona a água para trás e é impulsionado para a frente. Ao empurrar uma parede estando sobre patins, a pessoa se afasta da parede, pois a parede também a empurra. Quando uma arma de fogo dispara, o projétil é lançado para a frente e a arma sofre um recuo.`,
+            `O funcionamento dos foguetes e dos motores a jato também se baseia nessa lei. O motor expele gases em alta velocidade para trás, e esses gases exercem sobre o foguete uma força para a frente. O foguete não precisa se apoiar em nada, razão pela qual consegue se propulsionar até no espaço, onde não há ar.`,
+            `Convém distinguir o par ação e reação de outros pares de forças. Um livro em repouso sobre uma mesa recebe o peso, exercido pela Terra, e a força normal, exercida pela mesa. Essas duas forças se equilibram, mas não formam um par de ação e reação, pois atuam no mesmo corpo. A reação ao peso do livro é a força de atração que o livro exerce sobre a Terra, e a reação à normal é a força que o livro exerce sobre a mesa.`] },
+          { title: "Relação entre as três leis", essential: false, paras: [
+            `As três leis formam um conjunto coerente e se complementam. A Primeira indica o que acontece na ausência de força resultante e define a inércia. A Segunda mostra de que modo uma força resultante modifica o movimento, relacionando-a com a massa e a aceleração. A Terceira esclarece de onde as forças vêm, ao indicar que elas resultam da interação entre dois corpos e aparecem sempre em pares.`,
+            `Um chute em uma bola de futebol permite observar as três leis. Antes do chute, a bola está em repouso e permanece assim por inércia. Durante o contato, o pé exerce sobre a bola uma força que, de acordo com a Segunda Lei, produz uma aceleração proporcional a essa força e inversamente proporcional à massa da bola. Ao mesmo tempo, conforme a Terceira Lei, a bola exerce sobre o pé uma força de mesma intensidade e sentido oposto, que o jogador percebe no impacto.`,
+            `Depois que a bola perde o contato com o pé, o movimento continua por inércia, mas a trajetória se modifica porque o peso e a resistência do ar atuam sobre ela. Esse exemplo mostra que, para analisar uma situação real, é preciso identificar todas as forças envolvidas, calcular a força resultante e, a partir dela, prever o movimento.`] },
+          { title: "Aplicações no cotidiano e na tecnologia", essential: false, paras: [
+            `As leis de Newton estão presentes em inúmeras tecnologias. No projeto de automóveis, são usadas para dimensionar freios, suspensões e sistemas de segurança. O cinto de segurança e o airbag, por exemplo, aumentam o tempo durante o qual o corpo do passageiro é desacelerado em uma colisão; com isso, a força média sobre o corpo diminui, e o risco de lesões graves é menor.`,
+            `Na engenharia civil, a Primeira Lei fundamenta a análise do equilíbrio de pontes, edifícios e estruturas, que devem ser projetados de modo que a força resultante sobre cada elemento seja nula. Na aeronáutica e na astronáutica, a Terceira Lei explica a propulsão de aviões a jato e foguetes, enquanto a Segunda Lei permite calcular a força necessária para que um veículo atinja determinada aceleração.`,
+            `No esporte, as leis ajudam a compreender e aprimorar movimentos. Um corredor, ao largar, empurra o bloco de partida para trás, e a reação o impulsiona para a frente; um saltador, ao se impulsionar para cima, empurra o solo para baixo. Técnicos e atletas aplicam esses princípios para melhorar o desempenho e reduzir o risco de lesões.`] },
+          { title: "Equívocos frequentes", essential: false, paras: [
+            `Alguns equívocos são comuns no estudo das leis de Newton. O primeiro é acreditar que é necessária uma força para manter um corpo em movimento. A Primeira Lei mostra que, em movimento retilíneo e uniforme, a força resultante é nula; a força só é necessária para modificar a velocidade, como ocorre ao acelerar, frear ou fazer uma curva.`,
+            `O segundo equívoco é supor que as forças de ação e reação se anulam. Como atuam em corpos diferentes, elas não podem se cancelar, e é justamente por isso que ocorre o movimento: quando uma pessoa empurra um carrinho, o carrinho a empurra de volta com a mesma intensidade, mas a aceleração de cada um depende de sua massa e das demais forças que atuam sobre ele.`,
+            `O terceiro equívoco é confundir massa e peso. A massa é uma propriedade do corpo e não muda com o local; o peso é uma força que depende da gravidade. Uma pessoa mantém a mesma massa na Terra e na Lua, mas seu peso é diferente. Também é comum chamar de peso o valor indicado pelas balanças, que são calibradas para fornecer a massa em quilogramas.`] },
+          { title: "Limites de validade das leis", essential: false, paras: [
+            `As leis de Newton descrevem com excelente precisão o movimento de objetos de tamanho comum, com velocidades muito menores que a da luz, o que inclui praticamente todas as situações do cotidiano e grande parte da engenharia. Por essa razão, continuam sendo ensinadas e utilizadas amplamente.`,
+            `No início do século XX, no entanto, a Teoria da Relatividade, de Albert Einstein, mostrou que a Mecânica de Newton deixa de ser adequada para velocidades próximas à da luz e para campos gravitacionais muito intensos. Já a Mecânica Quântica passou a descrever o comportamento de partículas em escala atômica. Essas teorias não tornam as leis de Newton inúteis: elas as reconhecem como uma ótima aproximação dentro de seu campo de aplicação.`] },
+        ],
+        conc: [
+          `Ao longo deste trabalho, foram estudadas as três leis formuladas por Isaac Newton e publicadas nos Principia, em 1687. Verificou-se que a Primeira Lei, ou lei da inércia, estabelece que um corpo mantém seu estado de repouso ou de movimento retilíneo uniforme enquanto a força resultante sobre ele for nula.`,
+          `A Segunda Lei, expressa por F = m · a, mostrou que a força resultante provoca uma aceleração proporcional à sua intensidade e inversamente proporcional à massa do corpo. A Terceira Lei, por sua vez, demonstrou que as forças surgem em pares de mesma intensidade e sentidos opostos, aplicados em corpos distintos.`,
+          `Os exemplos analisados, como o uso do cinto de segurança, o movimento de um carrinho, a propulsão de um foguete e o chute em uma bola, evidenciam que as leis de Newton não são apenas conteúdo teórico, mas ferramentas para explicar e prever fenômenos do cotidiano. Também foi possível esclarecer equívocos frequentes, como a ideia de que as forças de ação e reação se anulam.`,
+          `Conclui-se que as três leis constituem a base da Mecânica Clássica e mantêm grande importância científica e tecnológica, mesmo diante dos avanços da Relatividade e da Mecânica Quântica, que delimitam seu campo de validade. Para estudos futuros, recomenda-se aprofundar os conceitos de trabalho, energia e quantidade de movimento, que ampliam o alcance dessas leis.`,
+          `Por fim, registra-se a importância de consultar sempre ${prof} e os materiais indicados pela escola, que orientam o aprofundamento correto do assunto.`,
+        ],
+      };
+    },
+  },
+];
+
+// Valida um plano de conteúdo (da biblioteca ou, no futuro, devolvido pela IA).
+function sanitizePlan(p) {
+  if (!p || typeof p !== "object") return null;
+  const okS = (a) => Array.isArray(a) && a.length > 0 && a.every((s) => typeof s === "string" && s.trim());
+  if (!okS(p.intro) || !okS(p.conc) || !Array.isArray(p.dev) || !p.dev.length) return null;
+  const dev = p.dev.map((g) => (g && typeof g.title === "string" && g.title.trim() && okS(g.paras)
+    ? { title: g.title.trim(), essential: !!g.essential, paras: g.paras.map((s) => s.trim()) } : null));
+  if (dev.some((g) => !g)) return null;
+  return { intro: p.intro.map((s) => s.trim()), dev, conc: p.conc.map((s) => s.trim()) };
+}
+
+// Converte o plano em "seções com grupos" prontas para medir e encaixar nas páginas.
+function buildPools(d, seed) {
+  const o = d.opts, full = d.tipo === "completo";
+  const rnd = rng32(seed || 1);
+  let cp = sanitizePlan(d.aiPlan);
+  if (!cp) {
+    const t = TOPIC_LIBRARY.find((x) => x.test(normTheme(d.tema)));
+    cp = t ? sanitizePlan(t.plan(d)) : null;
+  }
+  const special = !!cp;
+  if (!cp) cp = genericPlan(d, rnd);
+  let n = 0;
+  const num = {};
+  ["intro", "dev", "conc"].forEach((k) => { if (o[k]) num[k] = ++n; });
+  const single = (arr) => (full ? arr : pickShort(arr)).map((t) => ({ title: null, essential: false, paras: [t] }));
+  const pools = {};
+  if (o.intro) pools.intro = { num: num.intro, head: { t: "h2", text: `${num.intro} Introdução` }, groups: single(cp.intro) };
+  if (o.dev) pools.dev = { num: num.dev, head: { t: "h2", text: `${num.dev} Desenvolvimento` }, groups: cp.dev.map((g) => ({ title: g.title, essential: g.essential, paras: full ? g.paras : g.paras.slice(0, 1) })) };
+  if (o.conc) pools.conc = { num: num.conc, head: { t: "h2", text: `${num.conc} Conclusão` }, groups: single(cp.conc) };
+  if (o.ref) {
+    pools.ref = { head: { t: "h2", text: "Referências" }, groups: [
+      "Esta página está reservada às fontes que você realmente consultou. Para evitar o registro de obras inexistentes, nenhuma referência foi gerada automaticamente. Antes de baixar o PDF, abra a aba Editar texto, apague estas orientações e informe os livros, artigos e sites utilizados, seguindo os modelos da ABNT:",
+      { t: "li", text: "Livro: SOBRENOME, Nome. Título da obra. Edição. Cidade: Editora, ano." },
+      { t: "li", text: "Artigo: SOBRENOME, Nome. Título do artigo. Nome da revista, cidade, volume, número, páginas, ano." },
+      { t: "li", text: "Site: SOBRENOME, Nome. Título da página. Nome do site, ano. Disponível em: endereço. Acesso em: dia mês ano." },
+    ].map((p) => ({ title: null, essential: true, paras: [p] })) };
+  }
+  return { pools, special };
+}
+
+// Monta os blocos de uma seção conforme quantos parágrafos de cada grupo entram.
+function assemble(pool, counts) {
+  const blocks = [pool.head];
+  let k = 0;
+  pool.groups.forEach((g, i) => {
+    if (!counts[i]) return;
+    if (g.title) { k++; blocks.push({ t: "h3", text: `${pool.num}.${k} ${g.title}` }); }
+    for (let j = 0; j < counts[i]; j++) blocks.push(toBlock(g.paras[j]));
+  });
+  return blocks;
+}
+const capOf = (pool) => pagesOf(assemble(pool, pool.groups.map((g) => g.paras.length)));
+const minOf = (pool) => pagesOf(assemble(pool, pool.groups.map((g) => (g.essential ? 1 : 0))));
 
 function planPages(d, seed) {
-  const pools = buildPools(d, seed);
+  const { pools, special } = buildPools(d, seed);
   const keys = SECTION_KEYS.filter((k) => pools[k]);
   if (!keys.length) return { error: "Selecione ao menos uma seção de conteúdo: introdução, desenvolvimento, conclusão ou referências." };
-  if (d.paginas < keys.length) return { error: `Com ${keys.length} seção(ões) selecionada(s), são necessárias ao menos ${keys.length} página(s), porque cada seção começa em uma página nova.` };
-  const caps = {};
-  keys.forEach((k) => { caps[k] = k === "ref" ? 1 : capOf(pools[k]); });
+  const mins = {}, caps = {};
+  keys.forEach((k) => { mins[k] = Math.max(1, minOf(pools[k])); caps[k] = k === "ref" ? 1 : capOf(pools[k]); });
+  const minTotal = keys.reduce((a, k) => a + mins[k], 0);
+  if (d.paginas < minTotal) {
+    return { error: special
+      ? `Para cobrir os tópicos essenciais deste tema, com cada seção em página própria, são necessárias ao menos ${minTotal} página(s) de conteúdo.`
+      : `Com ${keys.length} seção(ões) selecionada(s), são necessárias ao menos ${minTotal} página(s), porque cada seção começa em uma página nova.` };
+  }
   const total = keys.reduce((a, k) => a + caps[k], 0);
-  if (d.paginas > total) return { error: `Sem a IA conectada, o texto-base comporta no máximo ${total} página(s) de conteúdo nesta configuração. Reduza a quantidade de páginas.` };
+  if (d.paginas > total) {
+    return { error: special
+      ? `O conteúdo preparado para este tema comporta no máximo ${total} página(s) nesta configuração. Reduza a quantidade de páginas.`
+      : `Sem a IA conectada, o texto-base comporta no máximo ${total} página(s) de conteúdo nesta configuração. Reduza a quantidade de páginas.` };
+  }
   const targets = {};
-  keys.forEach((k) => { targets[k] = 1; });
-  let extra = d.paginas - keys.length;
+  keys.forEach((k) => { targets[k] = mins[k]; });
+  let extra = d.paginas - minTotal;
   ["dev", "intro", "conc"].forEach((k) => {
-    if (pools[k] && extra > 0) { const add = Math.min(extra, caps[k] - 1); targets[k] += add; extra -= add; }
+    if (pools[k] && extra > 0) { const add = Math.min(extra, caps[k] - targets[k]); targets[k] += add; extra -= add; }
   });
-  return { pools, targets };
+  return { pools, targets, special };
 }
 
+// Encaixa o conteúdo no número de páginas da seção, por prioridade:
+// 1) tópicos essenciais (parágrafo-núcleo); 2) aprofundar os essenciais;
+// 3) demais tópicos (parágrafo-núcleo, em ordem); 4) aprofundar os demais.
 function fitSection(pool, target) {
-  let blocks = [pool.head];
-  for (const u of pool.units) {
-    const trial = blocks.concat(u);
-    if (pagesOf(trial) > target) break;
-    blocks = trial;
-  }
-  return blocks;
+  const G = pool.groups, counts = G.map(() => 0);
+  const tryAdd = (i) => {
+    if (counts[i] >= G[i].paras.length) return;
+    counts[i]++;
+    if (pagesOf(assemble(pool, counts)) > target) counts[i]--;
+  };
+  G.forEach((g, i) => { if (g.essential) counts[i] = 1; });
+  const depth = (ess) => Math.max(0, ...G.map((g) => (g.essential === ess ? g.paras.length : 0)));
+  for (let r = 2; r <= depth(true); r++) G.forEach((g, i) => { if (g.essential && counts[i] === r - 1) tryAdd(i); });
+  G.forEach((g, i) => { if (!g.essential) tryAdd(i); });
+  for (let r = 2; r <= depth(false); r++) G.forEach((g, i) => { if (!g.essential && counts[i] === r - 1) tryAdd(i); });
+  return assemble(pool, counts);
 }
 
 function blocksToHTML(blocks) {
@@ -831,9 +950,10 @@ function generateWork(existing) {
       if (existing) {
         existing.html = html;
         existing.date = Date.now();
+        existing.special = plan.special;
         item = existing;
       } else {
-        item = { id: uid(), type: "trabalho", title: data.tema, subject: data.materia, date: Date.now(), data, html };
+        item = { id: uid(), type: "trabalho", title: data.tema, subject: data.materia, date: Date.now(), data, html, special: plan.special };
         db.items.unshift(item);
       }
       db.usage.trabalho.push(Date.now());
@@ -865,7 +985,7 @@ function mountWork(el, item, opts) {
   let canShare = false;
   try { canShare = typeof navigator.canShare === "function" && navigator.canShare({ files: [new File(["x"], "a.pdf", { type: "application/pdf" })] }); } catch (e) {}
   el.innerHTML = `
-    <div class="notice">Texto-base organizado, sem IA. Revise e edite antes de baixar. A redação aprofundada será feita pela IA em uma próxima etapa.</div>
+    <div class="notice">${item.special ? "Conteúdo desenvolvido especificamente para este tema. Revise e edite antes de baixar." : "Este tema ainda não tem conteúdo especializado: o texto-base é genérico e não aprofunda o assunto. A IA, na próxima etapa, fará essa redação. Revise e edite antes de baixar."}</div>
     <div class="meta"></div>
     <div class="seg vseg">
       <button class="active" data-v="pages">Páginas (PDF)</button>
